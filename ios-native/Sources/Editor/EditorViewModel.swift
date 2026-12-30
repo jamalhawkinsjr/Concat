@@ -750,7 +750,8 @@ public final class EditorViewModel: ObservableObject {
                 }
             }
             guard !ids.isEmpty else {
-                return try latest ?? (await api.getProject(projectPath))
+                if let latest { return latest }
+                return try await api.getProject(projectPath)
             }
             let cmd = Commands.addClipsInSequence(mediaIds: ids, start: startAt)
             return try await api.apply(projectPath, command: cmd)
@@ -772,7 +773,8 @@ public final class EditorViewModel: ObservableObject {
                     command: Commands.addClip(mediaId: media.id, trackId: trackId, start: at, ripple: false)
                 )
             }
-            return try latest ?? (await api.getProject(projectPath))
+            if let latest { return latest }
+            return try await api.getProject(projectPath)
         }
     }
 

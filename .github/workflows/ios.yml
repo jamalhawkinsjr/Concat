@@ -49,8 +49,13 @@ jobs:
           toolchain: ${{ steps.toolchain.outputs.channel }}
           targets: aarch64-apple-ios
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen (prebuilt)
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o /tmp/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen-pkg
+          (cd /tmp/xcodegen-pkg/xcodegen && ./install.sh /usr/local)
+          xcodegen --version
 
       - name: FFmpeg for iOS (restore cache)
         id: ffmpeg
@@ -70,13 +75,29 @@ jobs:
           path: src/vendor/ffmpeg/aarch64-apple-ios
           key: ${{ steps.ffmpeg.outputs.cache-primary-key }}
 
+      - name: Rust XCFramework & Swift bindings (restore cache)
+        id: rust-ios
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ios-native/Generated
+          key: rust-ios-xcframework-v1-${{ hashFiles('src/Cargo.lock', 'src/crates/concat-mobile/**', 'src/crates/concat-media/**', 'src/crates/concat-host/**', 'src/crates/concat-export/**', 'src/crates/concat-speech/**', 'src/crates/concat-text/**', 'ios-native/build-rust.sh') }}
+
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.rust-ios.outputs.cache-hit != 'true'
         with:
           workspaces: src
           key: aarch64-apple-ios
 
       - name: Build Rust engine & UniFFI Swift bindings
+        if: steps.rust-ios.outputs.cache-hit != 'true'
         run: ios-native/build-rust.sh release aarch64-apple-ios
+
+      - name: Rust XCFramework & Swift bindings (save cache)
+        if: steps.rust-ios.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ios-native/Generated
+          key: ${{ steps.rust-ios.outputs.cache-primary-key }}
 
       - name: Generate Xcode project
         working-directory: ios-native

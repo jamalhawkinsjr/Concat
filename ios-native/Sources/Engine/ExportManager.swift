@@ -113,7 +113,7 @@ public final class ExportManager: ObservableObject {
             }
     }
 
-    public static func sized(width: Int, height: Int, shortSide: Int) -> (Int, Int) {
+    public nonisolated static func sized(width: Int, height: Int, shortSide: Int) -> (Int, Int) {
         guard width > 0, height > 0 else { return (1080, 1920) }
         let scale = Double(shortSide) / Double(min(width, height))
         func even(_ v: Double) -> Int {
