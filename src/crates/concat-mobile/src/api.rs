@@ -74,6 +74,27 @@ pub fn set_keep_awake(hook: Box<dyn KeepAwake>) {
     concat_host::awake::install(Box::new(move |on| hook.stay_awake(on)));
 }
 
+/// Initializes file logging and crash/panic handlers for native phone
+/// shells that do not go through Android JNI (such as iOS). Safe to call
+/// multiple times; only the first call runs.
+#[uniffi::export]
+pub fn init_mobile_logging(config_dir: String, data_dir: String) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        concat_host::crash::catch();
+        concat_host::logs::catch_panics();
+        let dirs = AppDirs {
+            config: config_dir.into(),
+            data: data_dir.into(),
+        };
+        if let Err(error) = concat_host::logs::open(&dirs, None) {
+            let _ = concat_host::logs::open_console(None);
+            log::warn!("log: no file for this run's log ({error}); using console only");
+        }
+        log::info!("Concat {} starting", env!("CARGO_PKG_VERSION"));
+    });
+}
+
 /// The editor's API, as the phone app holds it: one per process.
 #[derive(uniffi::Object)]
 pub struct EditorApi {
@@ -98,8 +119,8 @@ impl EditorApi {
             data: data_dir.into(),
         };
         // As the Slint app's settings pane does on open: decode on the
-        // phone's MediaCodec, which takes files its CPU would not.
-        #[cfg(target_os = "android")]
+        // phone's hardware decoder (MediaCodec on Android, VideoToolbox on iOS).
+        #[cfg(any(target_os = "android", target_os = "ios"))]
         concat_media::set_hardware_decode(true);
         Arc::new(EditorApi {
             api: Arc::new(Mutex::new(Api::with_dirs(dirs, sink))),

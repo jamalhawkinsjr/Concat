@@ -18,16 +18,17 @@
 # encoders the desktop bundles have no place there.
 set -euo pipefail
 
-target=${1:?target triple: aarch64-linux-android or x86_64-linux-android}
+target=${1:?target triple: aarch64-linux-android, x86_64-linux-android, aarch64-apple-ios or aarch64-apple-ios-sim}
 workspace=$(cd "$(dirname "$0")/.." && pwd)
 out=${2:-$workspace/vendor/ffmpeg/$target}
 # The 8.1 branch's latest patch release, not 8.1 itself: 8.1 and 8.1.2 turn
 # an HLG phone clip (ten-bit HEVC, full-range BT.2020) to blocks of magenta
 # and blue from its second keyframe on, and 8.1.4 reads it right (#1027).
 version=${FFMPEG_VERSION:-8.1.4}
-# The oldest Android the build runs on: 8.0 is where AAudio, the audio
-# path the engine plays through, appears.
+# Oldest OS each build runs on. Android 8.0 is where AAudio, the audio
+# path the engine plays through, appears; iOS 16 is the native SwiftUI shell's floor.
 android_api=${ANDROID_API:-26}
+ios_min=${IPHONEOS_DEPLOYMENT_TARGET:-16.0}
 jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
 
 work=${FFMPEG_WORK_DIR:-$workspace/vendor/ffmpeg/src}
@@ -54,8 +55,8 @@ common=(
   --enable-static --disable-shared --enable-pic
   --disable-programs --disable-doc
   --disable-debug
-  # Nothing external. zlib is part of the NDK; bzip2 and lzma are not,
-  # so neither is taken.
+  # Nothing external. zlib is part of both platforms' SDKs; bzip2 and
+  # lzma are on one and not the other, so neither is taken.
   --enable-zlib --disable-bzlib --disable-lzma
   --disable-iconv --disable-sdl2 --disable-xlib --disable-libxcb
   --disable-vulkan --disable-opencl --disable-vaapi --disable-vdpau
@@ -89,6 +90,26 @@ case "$target" in
       --enable-jni --enable-mediacodec \
       --extra-cflags="-fno-omit-frame-pointer" \
       --extra-ldflags="-Wl,-z,max-page-size=16384")
+    ;;
+  aarch64-apple-ios|aarch64-apple-ios-sim)
+    if [ "$target" = aarch64-apple-ios ]; then
+      sdk=iphoneos; min_flag="-miphoneos-version-min=$ios_min"
+    else
+      sdk=iphonesimulator; min_flag="-mios-simulator-version-min=$ios_min"
+    fi
+    sysroot=$(xcrun --sdk "$sdk" --show-sdk-path)
+    echo "Building FFmpeg $version for $target against $sysroot"
+    (cd "$build" && "$src/configure" "${common[@]}" \
+      --target-os=darwin --arch=arm64 \
+      --sysroot="$sysroot" \
+      --cc="$(xcrun --sdk "$sdk" -f clang)" \
+      --cxx="$(xcrun --sdk "$sdk" -f clang++)" \
+      --ar="$(xcrun --sdk "$sdk" -f ar)" --nm="$(xcrun --sdk "$sdk" -f nm)" \
+      --ranlib="$(xcrun --sdk "$sdk" -f ranlib)" --strip="$(xcrun --sdk "$sdk" -f strip)" \
+      --enable-videotoolbox --enable-audiotoolbox \
+      --disable-avfoundation --disable-coreimage \
+      --extra-cflags="-arch arm64 $min_flag" \
+      --extra-ldflags="-arch arm64 $min_flag")
     ;;
   *)
     echo "unknown target $target" >&2; exit 1 ;;

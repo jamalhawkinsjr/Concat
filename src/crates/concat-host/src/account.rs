@@ -27,6 +27,8 @@ const HUB: &str = "https://concatapp.com";
 /// Who Concat says it is when it asks for a code.
 const CLIENT: &str = if cfg!(target_os = "android") {
     "concat-android"
+} else if cfg!(target_os = "ios") {
+    "concat-ios"
 } else {
     "concat-desktop"
 };
@@ -34,6 +36,8 @@ const CLIENT: &str = if cfg!(target_os = "android") {
 /// The system Concat says it runs on.
 const PLATFORM: &str = if cfg!(target_os = "android") {
     "android"
+} else if cfg!(target_os = "ios") {
+    "ios"
 } else if cfg!(windows) {
     "windows"
 } else if cfg!(target_os = "macos") {

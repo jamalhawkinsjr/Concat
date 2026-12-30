@@ -50,7 +50,7 @@ impl AppDirs {
         }
         let convention = convention(std::env::consts::OS);
         if convention == Convention::Apple {
-            let dirs = apple(&home()?);
+            let dirs = apple(&home()?, cfg!(target_os = "ios"));
             adopt(&dirs.config);
             adopt(&dirs.data);
             Ok(dirs)
@@ -124,9 +124,16 @@ impl AppDirs {
     }
 
     /// Where what the user made and cannot download again is kept - the
-    /// Audio page's own sounds, the voices they cloned: in `data`.
+    /// Audio page's own sounds, the voices they cloned: `data` everywhere
+    /// but an iPhone, whose `data` is `Caches`, which the phone may empty
+    /// when it runs short of space and does not back up. There it is
+    /// `config`, `Application Support`, which it keeps.
     pub fn library(&self) -> PathBuf {
-        self.data.clone()
+        if cfg!(target_os = "ios") {
+            self.config.clone()
+        } else {
+            self.data.clone()
+        }
     }
 }
 
@@ -245,23 +252,26 @@ enum Convention {
 /// The convention for `os`, as `std::env::consts::OS` names it.
 fn convention(os: &str) -> Convention {
     match os {
-        "macos" => Convention::Apple,
+        "macos" | "ios" => Convention::Apple,
         "windows" => Convention::Windows,
         _ => Convention::Xdg,
     }
 }
 
-/// Apple's directories under `home`: a Mac keeps both in one folder in
-/// `Application Support`.
-fn apple(home: &Path) -> AppDirs {
-    let config = home
-        .join("Library")
-        .join("Application Support")
-        .join(IDENTIFIER);
-    AppDirs {
-        data: config.clone(),
-        config,
-    }
+/// Apple's directories under `home`. A Mac keeps both in one folder in
+/// `Application Support`. An iPhone keeps the settings there and the rest -
+/// models, caches, logs, every one of them made again or downloaded again
+/// when missing - in `Caches`, which the phone does not back up to iCloud
+/// and may empty when it runs short of space.
+fn apple(home: &Path, phone: bool) -> AppDirs {
+    let library = home.join("Library");
+    let config = library.join("Application Support").join(IDENTIFIER);
+    let data = if phone {
+        library.join("Caches").join(IDENTIFIER)
+    } else {
+        config.clone()
+    };
+    AppDirs { config, data }
 }
 
 /// The `portable` folder beside the executable, when someone has made one.
@@ -357,6 +367,7 @@ mod tests {
     #[test]
     fn each_platform_follows_its_convention() {
         assert_eq!(convention("macos"), Convention::Apple);
+        assert_eq!(convention("ios"), Convention::Apple);
         assert_eq!(convention("windows"), Convention::Windows);
         assert_eq!(convention("android"), Convention::Xdg);
         assert_eq!(convention("linux"), Convention::Xdg);
@@ -365,12 +376,15 @@ mod tests {
     #[test]
     fn a_mac_keeps_one_folder() {
         let home = Path::new("/home");
-        let mac = apple(home);
+        let mac = apple(home, false);
         let support = home
             .join("Library")
             .join("Application Support")
             .join(IDENTIFIER);
         assert_eq!((&mac.config, &mac.data), (&support, &support));
+        let phone = apple(home, true);
+        let caches = home.join("Library").join("Caches").join(IDENTIFIER);
+        assert_eq!((&phone.config, &phone.data), (&support, &caches));
     }
 
     /// The Store's package keeps both AppData folders in its own, and

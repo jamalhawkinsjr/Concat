@@ -1,0 +1,6 @@
+Generated/
+build/
+Concat.xcodeproj/
+*.xcworkspace/
+DerivedData/
+.DS_Store

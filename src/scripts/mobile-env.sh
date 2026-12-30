@@ -77,6 +77,18 @@ case "$target" in
     fi
     echo "export RUSTFLAGS='$rustflags'"
     ;;
+  aarch64-apple-ios|aarch64-apple-ios-sim)
+    ios_min=${IPHONEOS_DEPLOYMENT_TARGET:-16.0}
+    echo "export IPHONEOS_DEPLOYMENT_TARGET='$ios_min'"
+    if [ "$target" = aarch64-apple-ios ]; then
+      sdk=iphoneos
+    else
+      sdk=iphonesimulator
+    fi
+    sysroot=$(xcrun --sdk "$sdk" --show-sdk-path)
+    echo "export SDKROOT='$sysroot'"
+    echo "export BINDGEN_EXTRA_CLANG_ARGS_${target//-/_}='--sysroot=$sysroot'"
+    ;;
   *)
     echo "unknown target $target" >&2; exit 1 ;;
 esac
