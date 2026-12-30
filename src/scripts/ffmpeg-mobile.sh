@@ -107,7 +107,7 @@ case "$target" in
       --ar="$(xcrun --sdk "$sdk" -f ar)" --nm="$(xcrun --sdk "$sdk" -f nm)" \
       --ranlib="$(xcrun --sdk "$sdk" -f ranlib)" --strip="$(xcrun --sdk "$sdk" -f strip)" \
       --enable-videotoolbox --enable-audiotoolbox \
-      --disable-avfoundation --disable-coreimage \
+      --disable-avfoundation --disable-coreimage --disable-metal \
       --extra-cflags="-arch arm64 $min_flag" \
       --extra-ldflags="-arch arm64 $min_flag")
     ;;
