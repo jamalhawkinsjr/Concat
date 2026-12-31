@@ -1,9 +1,19 @@
+> [!NOTE]
+> **Unofficial iOS Fork of [jub0t/Concat](https://github.com/jub0t/Concat)**
+>
+> This repository (`jamalhawkinsjr/Concat`) is a community fork based on **Concat v0.2.15** that adds a native **iOS** port (`ios-native/`, SwiftUI + Metal `CAMetalLayer` + FFmpeg 8.1.4 VideoToolbox/AudioToolbox via UniFFI).
+>
+> - **Not affiliated with or endorsed by** the official Concat project or [@jub0t](https://github.com/jub0t). For official Windows, macOS, Linux, and Android releases, visit **[concatapp.com](https://concatapp.com/)** or **[jub0t/Concat](https://github.com/jub0t/Concat)**.
+> - **iOS `.ipa` downloads (unsigned, for sideloading):** [Releases on this fork](https://github.com/jamalhawkinsjr/Concat/releases).
+> - **iOS bug reports:** Please open issues in [this fork](https://github.com/jamalhawkinsjr/Concat/issues), not on the upstream repository.
+> - Licensed under the same [AGPL-3.0-or-later](LICENSE) license as upstream; see [TRADEMARK.md](TRADEMARK.md) regarding the Concat name and logo.
+
 <p align="center">
   <img src="https://cdn.jsdelivr.net/gh/jub0t/Concat@main/assets/concat-mark-dark.png" alt="Concat" width="100" />
 </p>
 
-<h1 align="center">Concat</h1>
-<h3 align="center">The free, open-source video editor for Windows, Mac, Linux and Android.</h3>
+<h1 align="center">Concat (Unofficial iOS Fork)</h1>
+<h3 align="center">Fork of the free, open-source video editor <a href="https://github.com/jub0t/Concat">jub0t/Concat</a> with native iOS support.</h3>
 
 <div align="center">
 
@@ -99,6 +109,7 @@ Everything runs on your own computer or phone, the AI included. Install it, drop
 - **macOS** · Apple silicon and Intel
 - **Linux** · x86_64 and ARM, as `.deb`, `.rpm`, `.AppImage`, an Arch package, or a community Flatpak on [Flatpark](https://flatpark.org/apps/app.concat.editor/)
 - **Android** · phones and tablets
+- **iOS (unofficial fork)** · iPhone and iPad (iOS 16.0+, arm64) as an unsigned `.ipa` on [this fork's Releases](https://github.com/jamalhawkinsjr/Concat/releases) for sideloading via AltStore, SideStore, Sideloadly, or TrollStore
 
 New to Concat? Start with [your first edit](https://concatapp.com/guides/first-edit), see [what your computer needs](https://concatapp.com/guides/system-requirements), or [ask on the forum](https://concatapp.com/forum/help).
 
@@ -123,6 +134,7 @@ You need Rust 1.93 or newer (see `rust-version` in `src/Cargo.toml`), the FFmpeg
 - **macOS:** `brew install ffmpeg`
 - **Windows:** from [FFmpeg's Windows downloads](https://ffmpeg.org/download.html#build-windows), take BtbN's `win64-gpl-shared` build (the one CI uses), unpack it and point `FFMPEG_DIR` at it
 - **Linux:** use your distro's FFmpeg if it is version 7 or newer, otherwise use a BtbN `shared` build with `FFMPEG_DIR` like on Windows
+- **iOS (this fork):** requires macOS + Xcode 16+ + XcodeGen; see [`ios-native/README.md`](ios-native/README.md) or [`.github/workflows/ios.yml`](.github/workflows/ios.yml) for building the static FFmpeg, Rust UniFFI XCFramework, and unsigned `.ipa`
 
 Then:
 
