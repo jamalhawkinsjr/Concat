@@ -30,7 +30,7 @@ use concat_export::ExportClip;
 /// layers that cut together wait for each other. A second on a phone: its
 /// chip has few decoders, and one taken this early is one a layer that is
 /// playing goes without.
-const CUTS_AHEAD: f64 = if cfg!(target_os = "android") {
+const CUTS_AHEAD: f64 = if cfg!(any(target_os = "android", target_os = "ios")) {
     1.0
 } else {
     3.0

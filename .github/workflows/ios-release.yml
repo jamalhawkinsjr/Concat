@@ -1,0 +1,112 @@
+# Publishes a GitHub Release on this unofficial iOS fork when a `v*-ios*` tag
+# is pushed (or manually dispatched), attaching the latest successful iOS `.ipa`
+# artifact built by `.github/workflows/ios.yml` along with `SHA256SUMS`.
+name: iOS Release
+
+on:
+  push:
+    tags:
+      - "v*-ios*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create or update (e.g. v0.2.15-ios.1)"
+        required: true
+        type: string
+      run_id:
+        description: "Optional iOS workflow run ID to fetch the .ipa artifact from (defaults to latest successful iOS run)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish-release:
+    name: Publish iOS Release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Determine tag and source build run
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${{ inputs.tag || github.ref_name }}"
+          run_id="${{ inputs.run_id }}"
+          if [ -z "$run_id" ]; then
+            run_id=$(gh run list -R "${{ github.repository }}" --workflow ios.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          fi
+          [ -n "$run_id" ] || { echo "No successful ios.yml run found" >&2; exit 1; }
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' src/Cargo.toml | head -1)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Publishing $tag (Concat $version) using artifact from run $run_id"
+
+      - name: Download .ipa artifact and compute SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rm -rf release-assets
+          mkdir -p release-assets
+          gh run download "${{ steps.meta.outputs.run_id }}" \
+            -R "${{ github.repository }}" \
+            -n "Concat-${{ steps.meta.outputs.version }}-ios-arm64" \
+            -D release-assets
+          (cd release-assets && sha256sum "Concat-${{ steps.meta.outputs.version }}-ios-arm64.ipa" > SHA256SUMS)
+          ls -lh release-assets
+          cat release-assets/SHA256SUMS
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${{ steps.meta.outputs.tag }}"
+          version="${{ steps.meta.outputs.version }}"
+          ipa="release-assets/Concat-${version}-ios-arm64.ipa"
+          sums="release-assets/SHA256SUMS"
+          checksum=$(cat "$sums")
+          cat > release-notes.md <<EOF
+          > [!NOTE]
+          > This is an **unofficial community iOS fork** based on [jub0t/Concat v${version}](https://github.com/jub0t/Concat/releases/tag/v${version}). It is not affiliated with or endorsed by the official Concat project. Please report iOS issues in [${{ github.repository }}](https://github.com/${{ github.repository }}/issues).
+
+          ## What's included
+
+          - **Engine:** Concat v${version} Rust engine (\`concat-mobile\` + UniFFI Swift bindings) linked statically with **FFmpeg 8.1.4** (VideoToolbox H.264/HEVC & AudioToolbox AAC), \`whisper.cpp\`, and ONNX Runtime.
+          - **Preview Renderer:** Native **Metal (\`CAMetalLayer\`)** preview powered by \`wgpu\`.
+          - **Full Native SwiftUI App (\`ios-native/\`):**
+            - Projects dashboard, search, rename, duplicate, templates, and Settings (model downloads, diagnostics, log sharing).
+            - Multi-track timeline (filmstrips, waveforms, trim handles, long-press drag across lanes, snap guides, cover frame, main track sound toggle, cut transition buttons).
+            - Direct manipulation preview overlay (pan, pinch scale, rotate, midline/90° snap guides, double-tap inline text editing).
+            - All editor tools: Speed, Volume, Fade, Opacity, Flip, Crop, Mask, Animation (In/Out/Loop), Keyframes, Freeze, Reverse, Replace, Text & Captions, 150+ Effects/Filters/Transitions catalogue with live Adjust sliders, Auto Captions + SRT import, Text-to-Speech (including Apple system Phone Voice), Voiceover recorder, Stickers, Aspect Ratio, Background, and Export (480p–4K, saves to Photos + Share Sheet).
+
+          ## Requirements & Installation
+
+          - **Device:** iPhone or iPad running **iOS 16.0+** (\`arm64\`)
+          - **Install:** Download \`Concat-${version}-ios-arm64.ipa\` below (unsigned) and sideload using **AltStore**, **SideStore**, **Sideloadly**, or **TrollStore**.
+
+          ## Checksum (\`SHA256SUMS\`)
+
+          \`\`\`
+          ${checksum}
+          \`\`\`
+          EOF
+
+          if gh release view "$tag" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release edit "$tag" -R "${{ github.repository }}" \
+              --title "Concat v${version} — Unofficial iOS Port (${tag})" \
+              --notes-file release-notes.md
+            gh release upload "$tag" -R "${{ github.repository }}" "$ipa" "$sums" --clobber
+          else
+            gh release create "$tag" -R "${{ github.repository }}" \
+              --title "Concat v${version} — Unofficial iOS Port (${tag})" \
+              --notes-file release-notes.md \
+              "$ipa" "$sums"
+          fi

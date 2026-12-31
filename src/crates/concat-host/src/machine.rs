@@ -218,9 +218,19 @@ mod os {
     /// "macOS 15.6.1 · Mac15,6".
     pub(super) fn describe() -> Option<String> {
         let version = sysctl("kern.osproductversion")?;
-        Some(match sysctl("hw.model") {
-            Some(model) => format!("macOS {version} · {model}"),
-            None => format!("macOS {version}"),
+        let name = if cfg!(target_os = "ios") {
+            "iOS"
+        } else {
+            "macOS"
+        };
+        let model = sysctl(if cfg!(target_os = "ios") {
+            "hw.machine"
+        } else {
+            "hw.model"
+        });
+        Some(match model {
+            Some(model) => format!("{name} {version} · {model}"),
+            None => format!("{name} {version}"),
         })
     }
 

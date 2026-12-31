@@ -11,7 +11,7 @@ description = "Spike: the engine behind a native phone shell (Kotlin + Compose),
 # System.loadLibrary for the JNI entry points in jni.rs. The bindings are
 # generated from the built library by android-native/uniffi-bindgen.
 [lib]
-crate-type = ["cdylib"]
+crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
 concat-api.workspace = true
